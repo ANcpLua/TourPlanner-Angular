@@ -50,6 +50,7 @@
 
         <!-- Integration Testing -->
         <MicrosoftAspNetCoreMvcTestingVersion>10.0.5</MicrosoftAspNetCoreMvcTestingVersion>
+        <TestcontainersPostgreSqlVersion>4.17.0</TestcontainersPostgreSqlVersion>
 
         <!-- HTTP Resilience -->
         <MicrosoftExtensionsHttpResilienceVersion>10.4.0</MicrosoftExtensionsHttpResilienceVersion>
