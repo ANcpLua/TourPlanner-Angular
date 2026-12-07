@@ -1,8 +1,5 @@
 ﻿using BL.DomainModel;
 using BL.Service;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace Tests.BL;
 
@@ -100,10 +97,7 @@ public class PdfReportServiceTests
     public void GenerateTourReport_WithValidImage_IncludesImage()
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}.png");
-        using (var image = new Image<Rgba32>(100, 100))
-        {
-            image.Save(tempPath, new PngEncoder());
-        }
+        File.WriteAllBytes(tempPath, TestConstants.SolidPng);
 
         var tour = TourTestData.SampleTourDomain();
         tour.ImagePath = tempPath;
@@ -115,6 +109,8 @@ public class PdfReportServiceTests
 
         Assert.That(pdfWithImage, Has.Length.GreaterThan(pdfWithoutImage.Length),
             "PDF with image should be larger");
+        Assert.That(Encoding.Latin1.GetString(pdfWithImage), Does.Contain("/Subtype /Image"),
+            "PDF should embed the PNG as an image object");
     }
 
     [Test]

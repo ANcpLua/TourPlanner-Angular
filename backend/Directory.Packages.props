@@ -47,9 +47,6 @@
         <PackageVersion Include="Fody" Version="$(FodyVersion)"/>
         <PackageVersion Include="MethodDecorator.Fody" Version="$(MethodDecoratorFodyVersion)"/>
 
-        <!-- Image -->
-        <PackageVersion Include="SixLabors.ImageSharp" Version="$(SixLaborsImageSharpVersion)"/>
-
         <!-- Integration Testing -->
         <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MicrosoftAspNetCoreMvcTestingVersion)"/>
 

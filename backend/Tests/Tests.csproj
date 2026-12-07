@@ -12,7 +12,6 @@
         <PackageReference Include="Mapster"/>
         <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory"/>
-        <PackageReference Include="SixLabors.ImageSharp"/>
         <PackageReference Include="Autofac.Extensions.DependencyInjection"/>
         <PackageReference Include="coverlet.MTP"/>
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"/>
