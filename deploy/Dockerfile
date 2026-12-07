@@ -26,7 +26,7 @@ RUN npm ci
 
 COPY frontend/src/ src/
 COPY frontend/public/ public/
-COPY frontend/angular.json frontend/tsconfig.json frontend/tsconfig.app.json ./
+COPY frontend/angular.json frontend/tsconfig.json frontend/tsconfig.app.json frontend/.postcssrc.json ./
 
 RUN npx ng build --configuration production
 
