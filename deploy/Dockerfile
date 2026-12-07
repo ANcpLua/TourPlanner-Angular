@@ -18,17 +18,17 @@ COPY backend/TourPlanner.XmlGenerator/ TourPlanner.XmlGenerator/
 
 RUN dotnet publish "API/API.csproj" -c Release -o /app/api/publish
 
-FROM node:24-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS ui-build
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS ui-build
 WORKDIR /app
 
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+COPY frontend/package.json frontend/bun.lock frontend/bunfig.toml ./
+RUN bun install --frozen-lockfile
 
 COPY frontend/src/ src/
 COPY frontend/public/ public/
 COPY frontend/angular.json frontend/tsconfig.json frontend/tsconfig.app.json frontend/.postcssrc.json ./
 
-RUN npx ng build --configuration production
+RUN bun run build --configuration production
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:7644f992230d35cf230017189d4038c0ae0f7388b13f4f7ae1900a155bafb597 AS api
 WORKDIR /app

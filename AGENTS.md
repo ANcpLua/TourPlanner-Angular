@@ -42,8 +42,8 @@ Code must be pure functions, cohesive, loosely coupled, and expressive. 100% per
 
 - **database**: `docker compose -f deploy/compose.yaml up -d postgres`
 - **backend**: `cd backend && dotnet watch --project API`
-- **frontend**: `cd frontend && npm start`
-- **tests-angular**: `cd frontend && npm test`
+- **frontend**: `cd frontend && bun install --frozen-lockfile && bun run start` (Bun 1.4 runs everything; `frontend/bunfig.toml` sets `[run] bun = true`)
+- **tests-angular**: `cd frontend && bun run test` (coverage: `bun run test --coverage`)
 - **tests-dotnet**: `cd backend && dotnet test`
 
 ## Backend Sync
@@ -66,7 +66,7 @@ Code must be pure functions, cohesive, loosely coupled, and expressive. 100% per
 
 ## Testing
 
-- **framework**: Vitest 4 via Angular CLI (`npx ng test`)
+- **framework**: Vitest 4 via Angular CLI (`bun run test`); coverage uses the istanbul provider (`vitest.config.ts`), because coverage-v8 counts differently on Bun's engine
 - **angular-tests**: 268 tests, 29 files
 - **dotnet-tests**: NUnit + Moq, 194 tests, with EF Core InMemory repository tests and WebApplicationFactory API coverage; `PostgresIntegrationTests` (3) run against PostgreSQL in Docker via Testcontainers, skipped without Docker, failing in CI (`CI=true`) without it
 - **coverage-target**: 95%+ per flag
@@ -79,7 +79,7 @@ Code must be pure functions, cohesive, loosely coupled, and expressive. 100% per
 ## CI/CD
 
 - **workflow**: `.github/workflows/coverage.yml`
-- **angular-job**: `npm ci`, `npx ng test --coverage`, upload to Codecov (angular flag)
+- **angular-job**: `setup-bun`, a failing `node` shim on PATH, `bun install --frozen-lockfile`, `bun run test --coverage`, upload to Codecov (angular flag); coverage scope is in `angular.json`
 - **dotnet-job**: `dotnet restore/build/test` with coverlet, upload to Codecov (dotnet flag)
 - **docker-compose-job**: builds the compose images, starts postgres, api and ui, registers, logs in and expects 503 from routing without a key
 - **badges**: CI status + Codecov coverage on README

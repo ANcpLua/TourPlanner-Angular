@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { LEAFLET } from './leaflet.token';
 import { vi } from 'vitest';
 
-const leaflet = vi.hoisted(() => {
+const leaflet = (() => {
   const mapInstances: Array<{
     fitBounds: ReturnType<typeof vi.fn>;
     invalidateSize: ReturnType<typeof vi.fn>;
@@ -60,7 +60,7 @@ const leaflet = vi.hoisted(() => {
   };
 
   return api;
-});
+})();
 
 import { TourMapComponent } from './tour-map.component';
 

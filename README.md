@@ -64,7 +64,9 @@ change the port and run `docker compose -f deploy/compose.yaml up -d` again.
 
 ### Prerequisites
 
-- Node 24.x and npm 11 (`.nvmrc` pins 24.18.0; `package.json` names npm 11.17.0)
+- Bun 1.4 (`package.json` names bun@1.4.5): it installs, builds, tests and runs the frontend, so Node is not needed.
+  `ng` warns that Node 26.3.0 is unsupported; that is the Node version Bun reports, and build and tests are unaffected.
+  Without Bun, Node 24 and npm 11 run the same scripts (`npm install`, then `npm start`), resolving without `bun.lock`.
 - .NET SDK 10.0.301 or a later 10.0 feature band (`backend/global.json`)
 - Docker or OrbStack (for PostgreSQL, and for the PostgreSQL integration tests)
 - An openrouteservice API key (see above)
@@ -89,9 +91,9 @@ cd backend && dotnet watch --project API
 
 ```bash
 cd frontend
-npm ci
-npm run generate
-npm start
+bun install --frozen-lockfile
+bun run generate
+bun run start
 ```
 
 Open http://localhost:7226.
@@ -99,9 +101,9 @@ Open http://localhost:7226.
 ## Build
 
 ```bash
-(cd frontend && npm run generate)
+(cd frontend && bun run generate)
 (cd backend && dotnet build API/API.csproj)
-(cd frontend && npm run build)
+(cd frontend && bun run build)
 ```
 
 ## Tests
@@ -121,13 +123,13 @@ and the other 191 still run; in CI (`CI=true`) a missing Docker fails them inste
 Frontend (from `frontend/`):
 
 ```bash
-cd frontend && npm test
+cd frontend && bun run test
 ```
 
 Run the full local verification pipeline (from `frontend/`):
 
 ```bash
-cd frontend && npm run verify
+cd frontend && bun run verify
 ```
 
 ## Architecture

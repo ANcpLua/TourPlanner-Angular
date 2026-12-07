@@ -17,35 +17,35 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: '24'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
+          bun-version-file: frontend/package.json
+
+      # Bun runs everything (frontend/bunfig.toml). The runner has a Node of its own,
+      # so a failing node shim first on PATH catches any call that would reach it.
+      - name: Fail on any call to node
+        run: |
+          mkdir -p "$RUNNER_TEMP/no-node"
+          printf '#!/bin/sh\necho "node was called: node $*" >&2\nexit 1\n' > "$RUNNER_TEMP/no-node/node"
+          chmod +x "$RUNNER_TEMP/no-node/node"
+          echo "$RUNNER_TEMP/no-node" >> "$GITHUB_PATH"
 
       - name: Install dependencies
         working-directory: ./frontend
-        run: npm ci --no-audit --no-fund
+        run: bun install --frozen-lockfile
 
+      # Coverage scope (include/exclude) and the istanbul provider live in angular.json
+      # and vitest.config.ts, so local runs measure the same files.
       - name: Run Angular tests with coverage
         working-directory: ./frontend
-        run: >-
-          npx ng test --coverage
-          --coverage-reporters=cobertura
-          --coverage-reporters=text-summary
-          --coverage-include='src/app/**/*.ts'
-          --coverage-exclude='src/app/app.config.ts'
-          --coverage-exclude='src/app/app.routes.ts'
-          --coverage-exclude='src/app/core/api/generated/**'
-          --coverage-exclude='src/app/**/models/**'
-          --coverage-exclude='src/app/features/tours/components/tour-map.component.ts'
+        run: bun run test --coverage --coverage-reporters=cobertura --coverage-reporters=text-summary
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./frontend/coverage/cobertura-coverage.xml
+          files: ./frontend/coverage/swen2-tourplanner-angular/cobertura-coverage.xml
           flags: angular
           fail_ci_if_error: true
 

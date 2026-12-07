@@ -12,6 +12,11 @@ import {
 import type * as Leaflet from 'leaflet';
 import { LEAFLET } from './leaflet.token';
 
+interface MapView {
+  readonly map: Leaflet.Map;
+  readonly routeLayer: Leaflet.LayerGroup;
+}
+
 @Component({
   selector: 'app-tour-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,8 +35,7 @@ export class TourMapComponent {
 
   protected readonly mapContainer = viewChild<ElementRef>('mapEl');
 
-  private map: Leaflet.Map | null = null;
-  private routeLayer: Leaflet.LayerGroup | null = null;
+  private mapView: MapView | null = null;
 
   private readonly startIcon = this.leaflet.divIcon({
     html: '<div style="background:#16a34a;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.3)"></div>',
@@ -47,66 +51,57 @@ export class TourMapComponent {
 
   protected readonly isVisible = signal(false);
 
-  constructor() {
-    effect(() => {
-      const container = this.mapContainer()?.nativeElement;
-      const isVisible = this.isVisible();
-      const from = { lat: this.fromLat(), lng: this.fromLng() };
-      const to = { lat: this.toLat(), lng: this.toLng() };
-      const geometry = this.routeGeometry();
+  private readonly syncMapEffect = effect(() => {
+    const container = this.mapContainer()?.nativeElement;
+    const isVisible = this.isVisible();
+    const from = { lat: this.fromLat(), lng: this.fromLng() };
+    const to = { lat: this.toLat(), lng: this.toLng() };
+    const geometry = this.routeGeometry();
 
-      if (!isVisible || !container) {
-        this.disposeMap();
-        return;
-      }
+    if (!isVisible || !container) {
+      this.disposeMap();
+      return;
+    }
 
-      const mapWasCreated = this.ensureMap(container);
-      this.updateRoute(from, to, geometry);
+    if (!this.mapView) {
+      this.mapView = this.createMap(container);
+      setTimeout(() => this.mapView?.map.invalidateSize(), 0);
+    }
 
-      if (mapWasCreated) {
-        setTimeout(() => this.map?.invalidateSize(), 0);
-      }
-    });
+    this.drawRoute(this.mapView, from, to, geometry);
+  });
 
-    this.destroyRef.onDestroy(() => this.disposeMap());
-  }
+  private readonly disposeOnDestroy = this.destroyRef.onDestroy(() => this.disposeMap());
 
   protected toggle(): void {
     this.isVisible.update((v) => !v);
   }
 
-  private ensureMap(container: HTMLDivElement): boolean {
-    if (this.map) {
-      return false;
-    }
-
-    this.map = this.leaflet.map(container, {
+  private createMap(container: HTMLDivElement): MapView {
+    const map = this.leaflet.map(container, {
       center: [48.2082, 16.3738],
       zoom: 5,
     });
 
     this.leaflet.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(this.map);
+    }).addTo(map);
 
-    this.routeLayer = this.leaflet.layerGroup().addTo(this.map);
-    return true;
+    return { map, routeLayer: this.leaflet.layerGroup().addTo(map) };
   }
 
   private disposeMap(): void {
-    this.routeLayer = null;
-    this.map?.remove();
-    this.map = null;
+    this.mapView?.map.remove();
+    this.mapView = null;
   }
 
-  private updateRoute(
+  private drawRoute(
+    { map, routeLayer }: MapView,
     from: { lat: number | null; lng: number | null },
     to: { lat: number | null; lng: number | null },
     geometry: readonly (readonly [number, number])[] | null,
   ): void {
-    if (!this.map || !this.routeLayer) return;
-
-    this.routeLayer.clearLayers();
+    routeLayer.clearLayers();
 
     if (from.lat == null || from.lng == null || to.lat == null || to.lng == null) {
       return;
@@ -115,8 +110,8 @@ export class TourMapComponent {
     const fromLatLng = this.leaflet.latLng(from.lat, from.lng);
     const toLatLng = this.leaflet.latLng(to.lat, to.lng);
 
-    this.leaflet.marker(fromLatLng, { icon: this.startIcon }).addTo(this.routeLayer);
-    this.leaflet.marker(toLatLng, { icon: this.endIcon }).addTo(this.routeLayer);
+    this.leaflet.marker(fromLatLng, { icon: this.startIcon }).addTo(routeLayer);
+    this.leaflet.marker(toLatLng, { icon: this.endIcon }).addTo(routeLayer);
 
     const hasRealGeometry = geometry !== null && geometry.length >= 2;
     const pathLatLngs = hasRealGeometry
@@ -127,8 +122,8 @@ export class TourMapComponent {
       color: '#8d5a21',
       weight: 3,
       dashArray: hasRealGeometry ? undefined : '8 4',
-    }).addTo(this.routeLayer);
+    }).addTo(routeLayer);
 
-    this.map.fitBounds(this.leaflet.latLngBounds(pathLatLngs), { padding: [40, 40] });
+    map.fitBounds(this.leaflet.latLngBounds(pathLatLngs), { padding: [40, 40] });
   }
 }
