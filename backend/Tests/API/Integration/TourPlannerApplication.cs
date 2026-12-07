@@ -1,27 +1,27 @@
+using Autofac;
 using DAL.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 
 namespace Tests.API.Integration;
 
 internal sealed class TourPlannerApplication : WebApplicationFactory<Program>
 {
-    private readonly string _databaseName = $"TourPlannerTest_{Guid.NewGuid():N}";
+    private readonly DbContextOptions<TourPlannerContext> _inMemoryOptions =
+        new DbContextOptionsBuilder<TourPlannerContext>()
+            .UseInMemoryDatabase($"TourPlannerTest_{Guid.NewGuid():N}")
+            .Options;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Test");
-        builder.ConfigureTestServices(services =>
+        builder.ConfigureTestServices(static services =>
         {
-            services.RemoveAll<TourPlannerContext>();
-            services.RemoveAll<DbContextOptions<TourPlannerContext>>();
-            services.AddDbContext<TourPlannerContext>(options =>
-                options.UseInMemoryDatabase(_databaseName));
-            services.Configure<HealthCheckServiceOptions>(options =>
+            services.Configure<HealthCheckServiceOptions>(static options =>
             {
                 options.Registrations.Clear();
                 options.Registrations.Add(new HealthCheckRegistration(
@@ -31,6 +31,15 @@ internal sealed class TourPlannerApplication : WebApplicationFactory<Program>
                     null));
             });
         });
+    }
+
+    // PostgreContextModule registers TourPlannerContext in Autofac, after the IServiceCollection
+    // registrations, so a ConfigureTestServices override never wins; replace it in the container.
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        builder.ConfigureContainer<ContainerBuilder>(container =>
+            container.Register(_ => new TourPlannerContext(_inMemoryOptions)).InstancePerLifetimeScope());
+        return base.CreateHost(builder);
     }
 
     private sealed class HealthyHealthCheck : IHealthCheck

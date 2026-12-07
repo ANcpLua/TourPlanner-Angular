@@ -1,3 +1,4 @@
+using System.Reflection;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using API.Endpoints;
@@ -113,8 +114,17 @@ builder.Services.AddScoped<IUserContext, HttpUserContext>();
 
 var app = builder.Build();
 
- 
-
+// Build-time OpenAPI generation (GetDocument.Insider) runs this entry point with a mock server;
+// it must not need a database.
+if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await DatabaseMigrator.MigrateAsync(
+        scope.ServiceProvider.GetRequiredService<TourPlannerContext>().Database,
+        maxAttempts: 10,
+        retryDelay: TimeSpan.FromSeconds(3),
+        app.Logger);
+}
 
 app.UseRouting();
 app.UseCors(ApiRoute.CorsPolicy);
@@ -128,4 +138,4 @@ app.MapRouteEndpoints();
 app.MapReportEndpoints();
 app.MapHealthChecks(ApiRoute.Health).AllowAnonymous();
 app.MapOpenApi(ApiRoute.OpenApiDocument).AllowAnonymous();
-app.Run();
+await app.RunAsync();
