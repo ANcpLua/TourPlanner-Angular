@@ -54,7 +54,7 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:80
       - ConnectionStrings__TourPlannerDatabase=Host=postgres;Port=5432;Database=postgres;Username=postgres;Password=postgres;Include Error Detail=true
-      - OpenRouteServiceApiKey=CHANGE_ME
+      - AppSettings__OpenRouteServiceApiKey=${OPENROUTESERVICE_API_KEY:-CHANGE_ME}
     volumes:
       - ../backend/API/Images:/app/Images
     restart: unless-stopped

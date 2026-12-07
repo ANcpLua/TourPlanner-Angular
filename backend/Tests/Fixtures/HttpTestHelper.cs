@@ -39,6 +39,17 @@ public static class HttpTestHelper
             .ReturnsAsync(response);
     }
 
+    public static void SetupFailure(Mock<HttpMessageHandler> mockHandler, Exception exception)
+    {
+        mockHandler
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ThrowsAsync(exception);
+    }
+
     public static void VerifyPostRequest(Mock<HttpMessageHandler> mockHandler, string expectedEndpoint)
     {
         mockHandler
@@ -52,6 +63,17 @@ public static class HttpTestHelper
                 ItExpr.IsAny<CancellationToken>());
     }
 
+    public static void VerifyNoRequest(Mock<HttpMessageHandler> mockHandler)
+    {
+        mockHandler
+            .Protected()
+            .Verify(
+                "SendAsync",
+                Times.Never(),
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>());
+    }
+
     public static void VerifyRequestHeaders(Mock<HttpMessageHandler> mockHandler, string expectedApiKey)
     {
         mockHandler
@@ -60,10 +82,15 @@ public static class HttpTestHelper
                 "SendAsync",
                 Times.Once(),
                 ItExpr.Is<HttpRequestMessage>(req =>
-                    req.Headers.Authorization != null &&
-                    req.Headers.Authorization.Scheme == "Bearer" &&
-                    req.Headers.Authorization.Parameter == expectedApiKey &&
+                    HasBareAuthorization(req, expectedApiKey) &&
                     req.Headers.Accept.Any(static h => h.MediaType == "application/json")),
                 ItExpr.IsAny<CancellationToken>());
+    }
+
+    // openrouteservice takes the key itself as the Authorization value, without a scheme.
+    private static bool HasBareAuthorization(HttpRequestMessage request, string expectedApiKey)
+    {
+        return request.Headers.TryGetValues("Authorization", out var values) &&
+               values.SequenceEqual([expectedApiKey]);
     }
 }

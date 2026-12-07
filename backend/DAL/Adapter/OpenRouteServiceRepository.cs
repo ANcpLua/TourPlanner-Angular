@@ -9,6 +9,12 @@ namespace DAL.Adapter;
 
 public class OpenRouteServiceRepository(IHttpClientFactory httpClientFactory, IConfiguration configuration) : IRouteRepository
 {
+    internal const string ApiKeySetting = "AppSettings:OpenRouteServiceApiKey";
+    internal const string BaseUrlSetting = "AppSettings:OpenRouteServiceApiBaseUrl";
+
+    // The placeholder that appsettings.json and deploy/compose.yaml ship with.
+    internal const string PlaceholderApiKey = "CHANGE_ME";
+
     public async Task<ResolvedRoute> ResolveRouteAsync(
         (double Latitude, double Longitude) from,
         (double Latitude, double Longitude) destination,
@@ -17,14 +23,20 @@ public class OpenRouteServiceRepository(IHttpClientFactory httpClientFactory, IC
     )
     {
         var endpoint = GetEndpointForTransportType(transportType);
-        var apiKey = configuration["AppSettings:OpenRouteServiceApiKey"]
-                     ?? throw new InvalidOperationException("OpenRouteService API key is not configured.");
-        var baseUrl = configuration["AppSettings:OpenRouteServiceApiBaseUrl"]
-                      ?? throw new InvalidOperationException("OpenRouteService base URL is not configured.");
+        var apiKey = configuration[ApiKeySetting];
+        if (string.IsNullOrWhiteSpace(apiKey) || apiKey == PlaceholderApiKey)
+            throw new RoutingNotConfiguredException(
+                "Routing is not configured: set AppSettings__OpenRouteServiceApiKey to an openrouteservice API key " +
+                "(free with a HeiGIT account, https://account.heigit.org).");
+
+        var baseUrl = configuration[BaseUrlSetting];
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            throw new RoutingNotConfiguredException($"Routing is not configured: {BaseUrlSetting} is missing.");
 
         using var client = httpClientFactory.CreateClient("OpenRouteService");
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        // openrouteservice takes the bare key, as its own client GIScience/openrouteservice-py sends it.
+        _ = client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", apiKey);
 
         using var content = new StringContent(
             JsonSerializer.Serialize(new
@@ -35,11 +47,49 @@ public class OpenRouteServiceRepository(IHttpClientFactory httpClientFactory, IC
             "application/json"
         );
 
-        var response = await client.PostAsync($"{baseUrl}/v2/directions/{endpoint}/geojson", content, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        try
+        {
+            using var response = await client.PostAsync($"{baseUrl}/v2/directions/{endpoint}/geojson", content, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw new RoutingUnavailableException(ReadErrorMessage(body) is { } error
+                    ? $"openrouteservice answered HTTP {(int)response.StatusCode}: {error}"
+                    : $"openrouteservice answered HTTP {(int)response.StatusCode}.");
 
-        using var json = await JsonDocument.ParseAsync(
-          await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            return ParseRoute(body);
+        }
+        catch (Exception exception) when (exception is not RoutingUnavailableException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new RoutingUnavailableException(
+                $"openrouteservice could not be reached or sent no readable route: {exception.Message}", exception);
+        }
+    }
+
+    internal static string? ReadErrorMessage(string body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            if (json.RootElement.ValueKind != JsonValueKind.Object ||
+                !json.RootElement.TryGetProperty("error", out var error))
+                return null;
+
+            return error.ValueKind switch
+            {
+                JsonValueKind.String => error.GetString(),
+                JsonValueKind.Object when error.TryGetProperty("message", out var message) => message.ToString(),
+                _ => null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static ResolvedRoute ParseRoute(string body)
+    {
+        using var json = JsonDocument.Parse(body);
         var feature = json.RootElement.GetProperty("features")[0];
         var summary = feature.GetProperty("properties").GetProperty("summary");
         var coordinates = feature.GetProperty("geometry").GetProperty("coordinates");

@@ -1,4 +1,5 @@
 using System.Net;
+using Contracts.Routes;
 using DAL.Adapter;
 
 namespace Tests.DAL;
@@ -12,7 +13,7 @@ public class OpenRouteServiceRepositoryTests
         _mockHandler = new Mock<HttpMessageHandler>();
         _mockConfig = new Mock<IConfiguration>();
         _mockConfig.Setup(static c => c["AppSettings:OpenRouteServiceApiKey"]).Returns("test-api-key");
-        _mockConfig.Setup(static c => c["AppSettings:OpenRouteServiceApiBaseUrl"]).Returns("https://api.openrouteservice.org");
+        _mockConfig.Setup(static c => c["AppSettings:OpenRouteServiceApiBaseUrl"]).Returns("https://api.heigit.org/openrouteservice");
 
         var httpClient = new HttpClient(_mockHandler.Object);
         var mockFactory = new Mock<IHttpClientFactory>();
@@ -95,7 +96,7 @@ public class OpenRouteServiceRepositoryTests
 
         await _sut.ResolveRouteAsync((48.2082, 16.3738), (52.52, 13.405), "Car");
 
-        HttpTestHelper.VerifyPostRequest(_mockHandler, "v2/directions/driving-car/geojson");
+        HttpTestHelper.VerifyPostRequest(_mockHandler, "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson");
     }
 
     [Test]
@@ -107,32 +108,95 @@ public class OpenRouteServiceRepositoryTests
     }
 
     [Test]
-    public void ResolveRouteAsync_ServerError_ThrowsHttpRequestException()
+    public void ResolveRouteAsync_ServerErrorWithoutJson_ThrowsRoutingUnavailableWithStatus()
     {
         HttpTestHelper.SetupError(_mockHandler, HttpStatusCode.InternalServerError, "Server Error");
 
         Assert.That(
             () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car"),
-            Throws.TypeOf<HttpRequestException>());
+            Throws.TypeOf<RoutingUnavailableException>()
+                .With.Message.EqualTo("openrouteservice answered HTTP 500."));
     }
 
     [Test]
-    public void ResolveRouteAsync_MissingApiKey_ThrowsInvalidOperationException()
+    public void ResolveRouteAsync_RejectedKey_ThrowsRoutingUnavailableWithProviderMessage()
     {
-        _mockConfig.Setup(static c => c["AppSettings:OpenRouteServiceApiKey"]).Returns((string?)null);
+        HttpTestHelper.SetupError(_mockHandler, HttpStatusCode.Forbidden,
+            """{"error": "Access to this API has been disallowed"}""");
 
         Assert.That(
             () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car"),
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<RoutingUnavailableException>()
+                .With.Message.EqualTo("openrouteservice answered HTTP 403: Access to this API has been disallowed"));
     }
 
     [Test]
-    public void ResolveRouteAsync_MissingBaseUrl_ThrowsInvalidOperationException()
+    public void ResolveRouteAsync_ProviderUnreachable_ThrowsRoutingUnavailableWithCause()
+    {
+        var failure = new HttpRequestException("Name or service not known");
+        HttpTestHelper.SetupFailure(_mockHandler, failure);
+
+        Assert.That(
+            () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car"),
+            Throws.TypeOf<RoutingUnavailableException>().With.InnerException.SameAs(failure));
+    }
+
+    [Test]
+    public void ResolveRouteAsync_ResponseWithoutRoute_ThrowsRoutingUnavailable()
+    {
+        HttpTestHelper.SetupSuccess(_mockHandler, "{}");
+
+        Assert.That(
+            () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car"),
+            Throws.TypeOf<RoutingUnavailableException>().With.InnerException.TypeOf<KeyNotFoundException>());
+    }
+
+    [Test]
+    public void ResolveRouteAsync_CallerCancels_ThrowsOperationCanceled()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        HttpTestHelper.SetupFailure(_mockHandler, new TaskCanceledException());
+
+        Assert.That(
+            () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car", cancellation.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("CHANGE_ME")]
+    public void ResolveRouteAsync_ApiKeyMissingOrPlaceholder_ThrowsRoutingNotConfigured(string? apiKey)
+    {
+        _mockConfig.Setup(static c => c["AppSettings:OpenRouteServiceApiKey"]).Returns(apiKey);
+
+        Assert.That(
+            () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car"),
+            Throws.TypeOf<RoutingNotConfiguredException>()
+                .With.Message.Contains("AppSettings__OpenRouteServiceApiKey"));
+        HttpTestHelper.VerifyNoRequest(_mockHandler);
+    }
+
+    [Test]
+    public void ResolveRouteAsync_MissingBaseUrl_ThrowsRoutingNotConfigured()
     {
         _mockConfig.Setup(static c => c["AppSettings:OpenRouteServiceApiBaseUrl"]).Returns((string?)null);
 
         Assert.That(
             () => _sut.ResolveRouteAsync(TestConstants.TestCoordinates, (52.52, 13.405), "Car"),
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<RoutingNotConfiguredException>()
+                .With.Message.Contains("AppSettings:OpenRouteServiceApiBaseUrl"));
+    }
+
+    [TestCase("<html>410: GONE</html>", null)]
+    [TestCase("[]", null)]
+    [TestCase("""{"info": {}}""", null)]
+    [TestCase("""{"error": "Access to this API has been disallowed"}""", "Access to this API has been disallowed")]
+    [TestCase("""{"error": {"code": 2010, "message": "Could not find routable point"}}""", "Could not find routable point")]
+    [TestCase("""{"error": {"code": 2010}}""", null)]
+    [TestCase("""{"error": 2010}""", null)]
+    public void ReadErrorMessage_ProviderBodies_ExtractsMessage(string body, string? expected)
+    {
+        Assert.That(OpenRouteServiceRepository.ReadErrorMessage(body), Is.EqualTo(expected));
     }
 }
