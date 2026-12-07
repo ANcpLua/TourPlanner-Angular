@@ -1,0 +1,10 @@
+# Build context is the repository root (deploy/compose.yaml: context ..).
+# Keep host build output out of the images: a host obj/project.assets.json
+# copied over the container's restore breaks `dotnet publish`.
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+**/.angular/
+frontend/dist/
+backend/API/Logs/

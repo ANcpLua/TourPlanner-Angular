@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   angular-tests:
@@ -100,3 +101,43 @@ jobs:
           files: ./backend/TestResults/coverage.cobertura.xml
           flags: dotnet
           fail_ci_if_error: true
+
+  docker-compose:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Build the compose images
+        run: docker compose -f deploy/compose.yaml build
+
+      - name: Start PostgreSQL, API and UI on an empty database
+        run: docker compose -f deploy/compose.yaml up -d postgres api ui
+
+      - name: Register and log in through the UI's /api proxy
+        shell: bash
+        run: |
+          for attempt in $(seq 1 30); do
+            curl -fsS http://localhost:7102/health > /dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -fsS http://localhost:7102/health
+          echo
+          ui=http://localhost:7226
+          curl -fsS "$ui/" | grep -q '<app-root'
+          credentials='{"email":"ci@example.com","password":"secret1"}'
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' -d "$credentials" "$ui/api/auth/register"
+          echo
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' -d "$credentials" "$ui/api/auth/login"
+          echo
+          curl -fsS -b cookies.txt "$ui/api/auth/me"
+          echo
+
+      - name: Show the API log
+        if: always()
+        run: docker compose -f deploy/compose.yaml logs api
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/compose.yaml down --volumes

@@ -6,6 +6,7 @@ COPY backend/API/*.csproj API/
 COPY backend/BL/*.csproj BL/
 COPY backend/DAL/*.csproj DAL/
 COPY backend/Contracts/*.csproj Contracts/
+COPY backend/TourPlanner.XmlGenerator/*.csproj TourPlanner.XmlGenerator/
 
 RUN dotnet restore "API/API.csproj"
 
@@ -13,6 +14,7 @@ COPY backend/API/ API/
 COPY backend/BL/ BL/
 COPY backend/DAL/ DAL/
 COPY backend/Contracts/ Contracts/
+COPY backend/TourPlanner.XmlGenerator/ TourPlanner.XmlGenerator/
 
 RUN dotnet publish "API/API.csproj" -c Release -o /app/api/publish
 
