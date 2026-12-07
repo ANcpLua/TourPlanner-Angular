@@ -7,7 +7,7 @@
 ├── backend/    C# solution (API, BL, DAL, Contracts, XML generator, Tests)
 ├── frontend/   Angular 21 workspace
 ├── deploy/     Docker, compose, nginx
-└── docs/       Architecture, grading checklist, wireframes
+└── docs/       Architecture, grading checklist, AI policy, UI screenshots, course spec
 ```
 
 ## Projects

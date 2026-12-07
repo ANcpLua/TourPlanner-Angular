@@ -16,7 +16,7 @@ Code must be pure functions, cohesive, loosely coupled, and expressive. 100% per
 - **BL**: Business rules, orchestration, domain models
 - **DAL**: Persistence (EF Core + PostgreSQL), external services (OpenRouteService)
 - **Contracts**: Shared DTOs between API and frontend
-- **Tests**: NUnit + Moq, EF Core InMemory repository tests and WebApplicationFactory API coverage
+- **Tests**: NUnit + Moq, EF Core InMemory repository tests, WebApplicationFactory API coverage, Testcontainers PostgreSQL integration tests
 - **Angular**: Components, ViewModels, services, routing
 
 ## Architecture Guardrails
@@ -68,7 +68,7 @@ Code must be pure functions, cohesive, loosely coupled, and expressive. 100% per
 
 - **framework**: Vitest 4 via Angular CLI (`npx ng test`)
 - **angular-tests**: 268 tests, 29 files
-- **dotnet-tests**: NUnit + Moq, 165 tests, with EF Core InMemory repository tests and WebApplicationFactory API coverage
+- **dotnet-tests**: NUnit + Moq, 194 tests, with EF Core InMemory repository tests and WebApplicationFactory API coverage; `PostgresIntegrationTests` (3) run against PostgreSQL in Docker via Testcontainers, skipped without Docker, failing in CI (`CI=true`) without it
 - **coverage-target**: 95%+ per flag
 - **vm-tests**: TestBed + HttpTestingController + provideHttpClientTesting
 - **component-tests**: `fixture.componentRef.setInput()` for signal inputs
@@ -81,6 +81,7 @@ Code must be pure functions, cohesive, loosely coupled, and expressive. 100% per
 - **workflow**: `.github/workflows/coverage.yml`
 - **angular-job**: `npm ci`, `npx ng test --coverage`, upload to Codecov (angular flag)
 - **dotnet-job**: `dotnet restore/build/test` with coverlet, upload to Codecov (dotnet flag)
+- **docker-compose-job**: builds the compose images, starts postgres, api and ui, registers, logs in and expects 503 from routing without a key
 - **badges**: CI status + Codecov coverage on README
 
 ---
