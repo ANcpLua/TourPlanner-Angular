@@ -134,9 +134,9 @@ jobs:
           curl -fsS -b cookies.txt "$ui/api/auth/me"
           echo
 
-      - name: Show the API log
+      - name: Show the service logs
         if: always()
-        run: docker compose -f deploy/compose.yaml logs api
+        run: docker compose -f deploy/compose.yaml logs postgres api ui
 
       - name: Stop the stack
         if: always()
